@@ -18,12 +18,13 @@ export const mermaidToImageTool: ToolDefinition = {
       imageType: z.enum(["png", "svg"]).optional()
   },
   handler: async ({ diagramCode, imageType }) => {
+    const startTime = Date.now();
     try {
-      console.log(`start to compress diagram code: ${diagramCode}`)
+      console.log(`[MERMAID-TO-IMAGE] Starting conversion for diagram: ${diagramCode.substring(0, 100)}${diagramCode.length > 100 ? '...' : ''}`)
       const data = Buffer.from(diagramCode, 'utf8') 
-      console.log(`data length: ${data.length}`)
+      console.log(`[MERMAID-TO-IMAGE] Data length: ${data.length} bytes`)
       const compressed = pako.deflate(data, { level: 9 }) 
-      console.log(`compressed length: ${compressed.length}`)
+      console.log(`[MERMAID-TO-IMAGE] Compressed length: ${compressed.length} bytes (${((1 - compressed.length / data.length) * 100).toFixed(1)}% reduction)`)
       const encodedValue = Buffer.from(compressed)
         .toString('base64') 
         .replace(/\+/g, '-').replace(/\//g, '_') 
@@ -33,18 +34,29 @@ export const mermaidToImageTool: ToolDefinition = {
 
       // 步骤 4: 创建完整的 Kroki URL
       const krokiUrl = `https://kroki.io/mermaid/${imageType}/${encodedValue}`;
-      console.log("Generated Kroki URL:", krokiUrl);
+      console.log(`[MERMAID-TO-IMAGE] Generated Kroki URL: ${krokiUrl.substring(0, 80)}...`);
+      console.log(`[MERMAID-TO-IMAGE] Making request to Kroki service...`);
 
       // 步骤 5: 使用 fetch 从 Kroki 获取图像数据
+      const fetchStartTime = Date.now();
       const response = await fetch(krokiUrl);
+      const fetchTime = Date.now() - fetchStartTime;
+      console.log(`[MERMAID-TO-IMAGE] Kroki request completed in ${fetchTime}ms with status: ${response.status}`);
       
       if (!response.ok) {
+        console.error(`[MERMAID-TO-IMAGE] Kroki error: ${response.status} ${response.statusText}`);
+        const errorBody = await response.text().catch(() => 'Unable to read error body');
+        console.error(`[MERMAID-TO-IMAGE] Error body: ${errorBody}`);
         throw new Error(`Failed to fetch image from Kroki: ${response.status} ${response.statusText}`);
       }
       
+      console.log(`[MERMAID-TO-IMAGE] Processing image response...`);
       const imageArrayBuffer = await response.arrayBuffer();
       const imageBytes = new Uint8Array(imageArrayBuffer);
       const base64Data = uint8ArrayToBase64(imageBytes);
+      
+      const totalTime = Date.now() - startTime;
+      console.log(`[MERMAID-TO-IMAGE] Conversion completed successfully in ${totalTime}ms, image size: ${imageBytes.length} bytes`);
       
       return {
         content: [
@@ -57,7 +69,9 @@ export const mermaidToImageTool: ToolDefinition = {
         ]
       };
     } catch (error) {
+      const totalTime = Date.now() - startTime;
       const errorMessage = error instanceof Error ? error.message : String(error);
+      console.error(`[MERMAID-TO-IMAGE] Conversion failed after ${totalTime}ms: ${errorMessage}`);
       throw new Error(`Failed to convert image: ${errorMessage}`);
     }
   }

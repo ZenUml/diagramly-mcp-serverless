@@ -24,6 +24,23 @@ export class MyMCP extends McpAgent {
 
 const app = new Hono<{ Bindings: Env }>()
 
+// Add health check endpoint
+app.get('/health', (c) => {
+  return c.json({ status: 'ok', timestamp: new Date().toISOString() })
+})
+
+// Add basic info endpoint
+app.get('/', (c) => {
+  return c.json({ 
+    name: 'diagramly-mcp-serverless',
+    version: '1.0.0',
+    endpoints: {
+      health: '/health',
+      mcp: '/mcp'
+    }
+  })
+})
+
 app.mount('/mcp', MyMCP.serve('/mcp').fetch, { replaceRequest: false} )
 
 export default app
