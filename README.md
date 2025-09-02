@@ -46,10 +46,29 @@ This will start the local development server, typically at `http://localhost:878
 npx wrangler deploy
 ```
 
-### 4. Type Check
+### 3. Type Check
 
 ```bash
 npm run type-check
+```
+
+### 4. Configure OpenAI API Key
+
+To use the `content-to-code` tool with OpenAI, you need to set the `OPENAI_API_KEY` environment variable.
+
+For local development:
+
+```bash
+export OPENAI_API_KEY=your_openai_api_key_here
+npx wrangler dev
+```
+
+For Cloudflare deployment:
+
+```bash
+wrangler secret put OPENAI_API_KEY
+# Then enter your OpenAI API key when prompted
+npx wrangler deploy
 ```
 
 ## API Endpoints
@@ -67,6 +86,9 @@ Currently includes:
 - **mermaid-to-image**: Convert Mermaid diagrams to images
   - Parameters: `diagramCode` (string), `imageType` (optional: "png" | "svg")
   - Function: Converts Mermaid diagram code to PNG or SVG images using Kroki service
+- **content-to-code**: Convert user content to the most suitable diagram code using OpenAI API
+  - Parameters: `content` (string)
+  - Function: Analyzes user content with OpenAI and converts it to either Mermaid flowchart or ZenUML sequence diagram code
 
 ### Prompts
 

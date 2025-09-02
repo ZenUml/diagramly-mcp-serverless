@@ -1,5 +1,7 @@
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { mermaidToImageTool } from './mermaid-to-image.js';
+import { contentToCodeTool } from './content-to-code.js';
+
 
 export interface ToolDefinition {
   name: string;
@@ -15,6 +17,7 @@ export interface ToolDefinition {
 // 3. 添加到下面的数组中
 export const toolRegistry: ToolDefinition[] = [
   mermaidToImageTool,
+  contentToCodeTool,
 ];
 
 // 工具注册器类

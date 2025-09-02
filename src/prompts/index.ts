@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { mermaidFlowChartPrompt } from './mermaid-flowchart.js';
+import { zenumlSequencePrompt } from './zenuml-sequence.js';
 
 export interface PromptDefinition {
   name: string;
@@ -18,6 +19,7 @@ export interface PromptDefinition {
 // 3. 添加到下面的数组中
 export const promptRegistry: PromptDefinition[] = [
   mermaidFlowChartPrompt,
+  zenumlSequencePrompt,
   // 在这里添加更多 prompt
 ];
 
