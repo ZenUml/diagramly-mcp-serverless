@@ -19,20 +19,27 @@ export const contentToCodeTool: ToolDefinition = {
       content: z.string()
   },
   handler: async ({ content }) => {
+    console.log('[contentToCodeTool] Handler started with content:', content);
     try {
       // 使用 OpenAI API 分析内容以确定最合适的图表类型
       const diagramInfo = await analyzeContentWithOpenAI(content);
+      console.log('[contentToCodeTool] Analyzed diagram info:', diagramInfo);
       
       //intent: 根据 diagramInfo 动态引用  src/diagramly-ai/prompts 中的 New Prompt
       if (diagramInfo) {
         const { provider, type } = diagramInfo;
+        console.log(`[contentToCodeTool] Getting prompt for ${provider} ${type}`);
         const diagramNewPrompt = await getDiagramNewPrompt(provider, type);
+        console.log('[contentToCodeTool] Got diagram prompt:', diagramNewPrompt ? 'Found' : 'Not found');
         if (diagramNewPrompt) {
+          console.log(`[contentToCodeTool] Generating DSL for ${provider} ${type}`);
           const dslCode = await generateDSLWithOpenAI(provider, type, diagramNewPrompt, content);
+          console.log('[contentToCodeTool] Generated DSL code:', dslCode);
           return dslCode;
         }
       }
     } catch (error) {
+      console.error('[contentToCodeTool] Error in handler:', error);
       const errorMessage = error instanceof Error ? error.message : String(error);
       throw new Error(`Failed to convert content to code: ${errorMessage}`);
     }
@@ -49,25 +56,29 @@ async function getDiagramNewPrompt(provider: string, type: string): Promise<stri
   console.log(`[getDiagramNewPrompt] Standardized - provider: ${standardProvider}, type: ${standardType}`);
   
   try {
-    // 从常量中获取提示文本
-    const promptKey = `${standardProvider}-${standardType}` as PromptKey;
-    const generalPromptKey = `${standardProvider}-general` as PromptKey;
+    // 构建具体类型的promptKey
+    const specificKey = `${standardProvider}-${standardType}` as PromptKey;
+    // 构建通用类型的promptKey
+    const generalKey = `${standardProvider}-general` as PromptKey;
     
-    if (promptKey in PROMPTS) {
-      console.log(`[getDiagramNewPrompt] Found specific prompt for ${promptKey}`);
-      return PROMPTS[promptKey];
+    // 检查键是否在 PROMPTS 类型定义中存在
+    if (specificKey in PROMPTS && PROMPTS[specificKey]) {
+      console.log(`[getDiagramNewPrompt] Found specific prompt for ${specificKey}`);
+      return PROMPTS[specificKey];
     }
     
-    if (generalPromptKey in PROMPTS) {
-      console.log(`[getDiagramNewPrompt] Found general prompt for ${standardProvider}`);
-      return PROMPTS[generalPromptKey];
+    // 如果没有找到具体类型的提示，尝试使用通用提示
+    if (generalKey in PROMPTS && PROMPTS[generalKey]) {
+      console.log(`[getDiagramNewPrompt] Using general prompt for ${standardProvider}`);
+      return PROMPTS[generalKey];
     }
     
-    throw new Error(`No prompt found for ${provider} ${type}`);
+    // 如果都没找到，抛出错误
+    throw new Error(`找不到${provider} ${type}对应的提示模板`);
   } catch (error: unknown) {
     console.error(`[getDiagramNewPrompt] Error:`, error);
     const errorMessage = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to get prompt for ${provider} ${type}: ${errorMessage}`);
+    throw new Error(`获取${provider} ${type}的提示模板失败: ${errorMessage}`);
   }
 }
 
@@ -159,7 +170,7 @@ async function generateDSLWithOpenAI( provider: string, type: string, diagramNew
           content: `Convert this content to a ${provider} ${type} diagram:\n\n${content}`
         }
       ],
-      max_tokens: 1000,
+      max_tokens: 5000,
       temperature: 0.3
     });
     

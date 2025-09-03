@@ -16,42 +16,101 @@ export type PromptKey =
 
 // 所有的提示文本常量
 export const PROMPTS: Record<PromptKey, string> = {
-    'mermaid-flowchart': `Generate a Mermaid flowchart diagram that accurately represents the logic and flow described in the content. Follow these rules:
-1. Use appropriate flowchart syntax and direction (TB, BT, LR, or RL)
-2. Create clear node names and meaningful labels
-3. Use proper shapes for different elements (e.g., rectangles for processes, diamonds for decisions)
-4. Ensure logical flow with properly connected arrows
-5. Include all decision points and branches
-6. Keep the diagram clean and readable
-7. Use subgraphs when grouping related elements
-8. Add proper styling where needed`,
+    'mermaid-flowchart': `Based on information user provided, read the content and image(if provided), convert the information to mermaid flow chart diagram in mermaid code.
 
-    'mermaid-mindmap': `Create a Mermaid mindmap that effectively organizes the concepts described in the content. Follow these rules:
-1. Start with a clear central topic
-2. Use hierarchical structure for subtopics
-3. Keep node text concise and clear
-4. Use consistent formatting
-5. Organize related concepts together
-6. Maintain proper indentation for hierarchy
-7. Use appropriate icons or markers if needed`,
+- First find the only and correct Starting Node
+- Words within shaped blocks or boxes are Nodes
+- Words on arrow lines are Online Comments
+- Do not have any special characters like quota,comma in Node Name between [ and ]
+- your output in markdown code block
 
-    'mermaid-sequence': `Generate a Mermaid sequence diagram that shows the interactions described in the content. Follow these rules:
-1. List all participants at the beginning
-2. Show messages in chronological order
-3. Use appropriate arrow types for different kinds of messages
-4. Include activation boxes when needed
-5. Add notes for important details
-6. Use proper syntax for loops and alt conditions
-7. Keep the diagram clean and readable`,
+Example:
 
-    'mermaid-gantt': `Create a Mermaid Gantt chart that represents the timeline and tasks described in the content. Follow these rules:
-1. Define proper sections if needed
-2. List tasks in logical order
-3. Set correct task dependencies
-4. Use appropriate date format
-5. Include milestones where relevant
-6. Show parallel tasks properly
-7. Use clear task descriptions`,
+----------------------------------
+%% TD for horizontal layout, LR for vertical. Choose same layout as original image
+flowchart TD
+
+A([Node Name with Only Alphabet]) -->|Online Comments| B[Node Name in Shaped Boxes]
+
+----------------------------------`,
+
+    'mermaid-mindmap': `Based on information user provided, read the content and image, convert the information to mermaid mindmap diagram in mermaid code.
+
+- In the image, only read the main chart or diagram, ignore other words around the main diagram
+- outline format to present the nodes relations
+- do not use any special characters in the node name
+- your output in markdown code block
+
+Example:
+
+----------------------------------
+mindmap
+  [Root Node]
+    [Node Name a]
+      [Node Name ab]
+      [Node Name ac]
+    [Node Name b]
+      [Node Name bb]
+      [Node Name bd]
+----------------------------------`,
+
+    'mermaid-sequence': `Generate Mermaid sequence diagram DSL for the given instruction and image(if provided).
+
+Mermaid sequence diagrams use simple syntax to create sequence diagrams:
+- Participants are automatically created when first used
+- Messages: A->>B: message
+- Activations: activate/deactivate
+- Notes: Note over A: note text
+- Loops: loop condition ... end
+- Alternatives: alt condition ... else ... end
+
+Example:
+
+----------------------------------
+sequenceDiagram
+    participant A as Alice
+    participant B as Bob
+    
+    A->>B: Hello Bob, how are you?
+    activate B
+    B-->>A: Great!
+    deactivate B
+----------------------------------
+
+Please generate Mermaid sequence diagram DSL based on the provided requirements.
+Output the DSL in a code block.`,
+
+    'mermaid-gantt': `Generate Mermaid Gantt chart DSL for the given instruction and image(if provided).
+
+Mermaid Gantt charts use simple syntax to create project timelines:
+- Title: title Project Timeline
+- Date format: dateFormat YYYY-MM-DD
+- Sections: section Section Name
+- Tasks: Task Name :status, id, start-date, duration
+- Status can be: done, active, crit (critical), milestone
+
+Example:
+
+----------------------------------
+gantt
+    title Project Development Timeline
+    dateFormat YYYY-MM-DD
+    
+    section Planning
+    Requirements    :done, req, 2024-01-01, 5d
+    Design         :active, design, after req, 10d
+    
+    section Development
+    Backend        :dev1, after design, 15d
+    Frontend       :dev2, after design, 12d
+    
+    section Testing
+    Unit Tests     :test1, after dev1, 5d
+    Integration    :crit, test2, after dev2, 7d
+----------------------------------
+
+Please generate Mermaid Gantt chart DSL based on the provided requirements.
+Output the DSL in a code block.`,
 
     'mermaid-general': `Generate a Mermaid diagram that best represents the content provided. Choose the most appropriate diagram type and follow these rules:
 1. Use the most suitable Mermaid diagram type
@@ -70,32 +129,120 @@ export const PROMPTS: Record<PromptKey, string> = {
 6. Keep the diagram clean and readable
 7. Use proper syntax for all elements`,
 
-    'plantuml-sequence': `Create a PlantUML sequence diagram that shows the interactions described in the content. Follow these rules:
-1. Declare all participants properly
-2. Use appropriate message types and arrows
-3. Show activation/deactivation correctly
-4. Include proper grouping where needed
-5. Add notes for important details
-6. Use correct syntax for control structures
-7. Maintain clear and logical flow`,
+    'plantuml-sequence': `Generate PlantUML sequence diagram DSL for the given instruction and image(if provided).
 
-    'plantuml-class': `Generate a PlantUML class diagram that represents the class structure described in the content. Follow these rules:
-1. Show all classes with proper attributes and methods
-2. Use correct relationship types (inheritance, composition, etc.)
-3. Include proper visibility modifiers
-4. Show multiplicity where needed
-5. Add necessary stereotypes
-6. Group related classes together
-7. Use appropriate notes for additional information`,
+PlantUML sequence diagrams use simple syntax to create UML sequence diagrams:
 
-    'plantuml-usecase': `Create a PlantUML use case diagram that represents the system interactions described in the content. Follow these rules:
-1. Show all actors clearly
-2. Define use cases properly
-3. Use correct relationship types
-4. Include system boundaries
-5. Add necessary stereotypes
-6. Group related use cases
-7. Keep the diagram clean and readable`,
+## Key Features
+- Participants (actors, entities, boundaries, controls, databases)
+- Messages with different arrow types
+- Activations and lifelines
+- Notes and comments
+- Groups and loops
+- Alternative flows
+
+## Basic Syntax
+
+### Participants
+----------------------------------
+participant "Actor Name" as A
+entity "Entity Name" as E
+boundary "Boundary Name" as B
+control "Control Name" as C
+database "Database Name" as D
+----------------------------------
+
+### Messages
+- Synchronous: A -> B : message
+- Asynchronous: A ->> B : async message
+- Return: A <-- B : return
+- Self message: A -> A : self call
+
+### Activations
+----------------------------------
+A -> B : message
+activate B
+B -> C : another message
+deactivate B
+----------------------------------
+
+### Groups and Loops`,
+
+    'plantuml-class': `Generate PlantUML class diagram DSL for the given instruction and image(if provided).
+
+PlantUML class diagrams use simple syntax to create UML class diagrams:
+
+## Key Features
+- Classes with attributes and methods
+- Relationships: inheritance, composition, aggregation, association
+- Visibility modifiers: +public, -private, #protected, ~package
+- Abstract classes and interfaces
+- Notes and comments
+
+## Basic Syntax
+
+### Classes
+----------------------------------
+class ClassName {
+  +publicAttribute : Type
+  -privateAttribute : Type
+  #protectedMethod() : ReturnType
+  +publicMethod(param : Type) : ReturnType
+}
+----------------------------------
+
+### Relationships
+- Inheritance: Child --|> Parent
+- Implementation: Class ..|> Interface
+- Composition: Whole *-- Part
+- Aggregation: Container o-- Element
+- Association: ClassA -- ClassB
+- Dependency: ClassA ..> ClassB
+
+### Interfaces
+\`\`\`
+interface InterfaceName {
+  +method() : ReturnType
+}
+\`\`\``,
+
+    'plantuml-usecase': `Generate PlantUML use case diagram DSL for the given instruction and image(if provided).
+
+PlantUML use case diagrams use simple syntax to create UML use case diagrams:
+
+## Key Features
+- Actors (users, systems, external entities)
+- Use cases (system functions)
+- Relationships: associations, includes, extends
+- System boundaries
+- Notes and comments
+
+## Basic Syntax
+
+### Actors
+----------------------------------
+actor "Actor Name" as A
+actor :Another Actor: as AA
+----------------------------------
+
+### Use Cases
+----------------------------------
+usecase "Use Case Name" as UC1
+usecase (Another Use Case) as UC2
+----------------------------------
+
+### Relationships
+- Association: Actor -- UseCase
+- Include: UseCase1 .> UseCase2 : <<include>>
+- Extend: UseCase1 <. UseCase2 : <<extend>>
+- Inheritance: Actor1 --|> Actor2
+
+### System Boundaries
+----------------------------------
+rectangle "System Name" {
+  usecase "Internal Use Case" as UC
+}
+----------------------------------`,
 
     'plantuml-general': `Generate a PlantUML diagram that best represents the content provided. Choose the most appropriate diagram type and follow these rules:
 1. Select the most suitable PlantUML diagram type
