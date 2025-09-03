@@ -160,6 +160,7 @@ You are an expert in analyzing text content to determine the most suitable diagr
 
 9. ZenUML first:
    - Use ZenUML with type "general" for all sequence diagrams
+   - Use ZenUML's sequence whenever possible
 
 Respond with a JSON object containing two fields:
 - provider: One of ["Mermaid", "ZenUML", "PlantUML", "Graphviz", "Markmap", "Drawio"]
