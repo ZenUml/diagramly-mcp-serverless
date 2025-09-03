@@ -16,11 +16,11 @@ const openai = new OpenAI({
 
 export const contentToCodeTool: ToolDefinition = {
   name: "content-to-code",
-  //把用户内容转换为最适合的图形DSL，支持ZenUML,Mermaid,PlanUML,Drawio和Graphviz
+  //根据用户提供的内容信息转换为最适合的图形DSL,帮助用户理解和分析问题，支持ZenUML,Mermaid,PlanUML,Drawio和Graphviz
   description:
-    "Convert user content into the most suitable diagram DSL, supporting ZenUML, Mermaid, PlanUML, Drawio and Graphviz.",
+    "Convert user provided content into the most suitable diagram DSL, helping users understand and analyze problems, supporting ZenUML, Mermaid, PlanUML, Drawio and Graphviz.",
   inputSchema: {
-    content: z.string(),
+    content: z.string().describe("User provided content"),
   },
   handler: async ({ content }) => {
     console.log("[contentToCodeTool] Handler started with content:", content);
@@ -118,7 +118,7 @@ async function getDiagramNewPrompt(
 }
 
 // 使用 OpenAI API 分析内容以确定最合适的图表类型
-// analyzeContentWithOpenAI 分析出和类型要和 src/diagramly-ai/prompts 中的一致
+// 分析出的 provider 和 type 要和 src/diagramly-ai/prompts-constants.ts 中的一致
 async function analyzeContentWithOpenAI(
   content: string
 ): Promise<{ provider: string; type: string } | null> {
@@ -128,7 +128,8 @@ async function analyzeContentWithOpenAI(
       messages: [
         {
           role: "system",
-          content: `You are an expert in analyzing text content to determine the most suitable diagram type and tool. Analyze the given content and recommend the best diagramming provider and type based on these rules:
+          content: `
+You are an expert in analyzing text content to determine the most suitable diagram type and tool. Analyze the given content and recommend the best diagramming provider and type based on these rules:
 
 1. For flowcharts, process flows, and decision trees:
    - Use Mermaid with type "flowchart"
@@ -157,12 +158,15 @@ async function analyzeContentWithOpenAI(
 8. For complex diagrams with custom shapes and layouts:
    - Use Drawio (type "general")
 
+9. ZenUML first:
+   - Use ZenUML with type "general" for all sequence diagrams
+
 Respond with a JSON object containing two fields:
 - provider: One of ["Mermaid", "ZenUML", "PlantUML", "Graphviz", "Markmap", "Drawio"]
 - type: One of ["flowchart", "mindmap", "sequence", "class", "usecase", "gantt", "general"]
 
 Example response:
-{"provider":"Mermaid","type":"flowchart"}`,
+{"provider":"ZenUML","type":"sequence"}`,
         },
         {
           role: "user",
