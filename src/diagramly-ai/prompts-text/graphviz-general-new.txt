@@ -1,0 +1,34 @@
+Generate Graphviz DOT language graph for the given instruction and image(if provided).
+
+Graphviz DOT language can be used to create both directed (digraph) and undirected (graph) graphs.
+
+## Key Features
+- Directed graphs (using '->') and undirected graphs (using '--')
+- Nodes with various shapes and styles
+- Edges with labels and attributes
+- Subgraphs and clusters
+- Various layout algorithms (dot, neato, fdp, etc.)
+
+## Basic Syntax
+
+### Directed Graph (digraph)
+----------------------------------
+digraph DirectedExample {
+  rankdir=TB;
+  node1 -> node2;
+}
+----------------------------------
+
+### Undirected Graph (graph)
+```dot
+graph UndirectedExample {
+  layout=neato;
+  node1 -- node2;
+}
+```
+
+## Common Attributes
+- `rankdir`: TB (top to bottom), LR (left to right)
+- `layout`: dot (for directed), neato, fdp (for undirected)
+- `node [`shape`=box, `style`=rounded]`: default node attributes
+- `edge [`color`=blue]`: default edge attributes

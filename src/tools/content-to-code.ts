@@ -1,6 +1,8 @@
 import { ToolDefinition } from './index.js';
 import { z } from "zod";
 import OpenAI from 'openai';
+import { DiagramPromptConfig, PromptTemplate } from '../diagramly-ai/value-objects/prompt-config';
+import { PROMPTS, PromptKey } from '../diagramly-ai/prompts-text/prompts-constants';
 
 const model="anthropic/claude-3.5-haiku";
 // 初始化 OpenAI 客户端
@@ -11,35 +13,25 @@ const openai = new OpenAI({
 
 export const contentToCodeTool: ToolDefinition = {
   name: "content-to-code",
-  //把用户内容转换为最适合的图表DSL，支持ZenuML序列图和Mermaid流程图
-  description: "Convert user content to the most suitable diagram code ZenUML sequence diagram or Mermaid diagram ",
+  //把用户内容转换为最适合的图形DSL，支持ZenUML,Mermaid,PlanUML,Drawio和Graphviz
+  description: "Convert user content into the most suitable diagram DSL, supporting ZenUML, Mermaid, PlanUML, Drawio and Graphviz.",
   inputSchema: {
       content: z.string()
   },
   handler: async ({ content }) => {
     try {
       // 使用 OpenAI API 分析内容以确定最合适的图表类型
-      const diagramType = await analyzeContentWithOpenAI(content);
+      const diagramInfo = await analyzeContentWithOpenAI(content);
       
-      // 根据分析结果生成相应的代码
-      let code = '';
-      if (diagramType === 'flowchart') {
-        code = await generateMermaidFlowchartWithOpenAI(content);
-      } else if (diagramType === 'sequence') {
-        code = await generateZenUMLSequenceWithOpenAI(content);
-      } else {
-        // 如果无法确定类型，提供一个通用的提示
-        code = `Please specify the diagram type or provide more structured content.\n\nPossible diagram types:\n1. Flowchart - for process flows, workflows, or hierarchical structures\n2. Sequence diagram - for interactions between entities over time\n\nContent:\n${content}`;
+      //intent: 根据 diagramInfo 动态引用  src/diagramly-ai/prompts 中的 New Prompt
+      if (diagramInfo) {
+        const { provider, type } = diagramInfo;
+        const diagramNewPrompt = await getDiagramNewPrompt(provider, type);
+        if (diagramNewPrompt) {
+          const dslCode = await generateDSLWithOpenAI(provider, type, diagramNewPrompt, content);
+          return dslCode;
+        }
       }
-      
-      return {
-        content: [
-          {
-            type: "text",
-            text: code
-          }
-        ]
-      };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       throw new Error(`Failed to convert content to code: ${errorMessage}`);
@@ -47,98 +39,139 @@ export const contentToCodeTool: ToolDefinition = {
   }
 };
 
+// 根据provider和type获取对应的New Prompt
+async function getDiagramNewPrompt(provider: string, type: string): Promise<string> {
+  console.log(`[getDiagramNewPrompt] Input - provider: ${provider}, type: ${type}`);
+  
+  // 转换 provider 和 type 为标准格式
+  const standardProvider = provider.toLowerCase();
+  const standardType = type.toLowerCase();
+  console.log(`[getDiagramNewPrompt] Standardized - provider: ${standardProvider}, type: ${standardType}`);
+  
+  try {
+    // 从常量中获取提示文本
+    const promptKey = `${standardProvider}-${standardType}` as PromptKey;
+    const generalPromptKey = `${standardProvider}-general` as PromptKey;
+    
+    if (promptKey in PROMPTS) {
+      console.log(`[getDiagramNewPrompt] Found specific prompt for ${promptKey}`);
+      return PROMPTS[promptKey];
+    }
+    
+    if (generalPromptKey in PROMPTS) {
+      console.log(`[getDiagramNewPrompt] Found general prompt for ${standardProvider}`);
+      return PROMPTS[generalPromptKey];
+    }
+    
+    throw new Error(`No prompt found for ${provider} ${type}`);
+  } catch (error: unknown) {
+    console.error(`[getDiagramNewPrompt] Error:`, error);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    throw new Error(`Failed to get prompt for ${provider} ${type}: ${errorMessage}`);
+  }
+}
+
 // 使用 OpenAI API 分析内容以确定最合适的图表类型
-async function analyzeContentWithOpenAI(content: string): Promise<'flowchart' | 'sequence' | 'unknown'> {
+// analyzeContentWithOpenAI 分析出和类型要和 src/diagramly-ai/prompts 中的一致
+async function analyzeContentWithOpenAI(content: string): Promise<{provider: string, type: string} | null> {
   try {
     const response = await openai.chat.completions.create({
       model: model,
       messages: [
         {
           role: 'system',
-          content: 'You are an expert in analyzing text content to determine the most suitable diagram type. You should analyze the user\'s content and determine whether it\'s better represented as a flowchart or a sequence diagram. Respond with only one word: "flowchart", "sequence", or "unknown".'
+          content: `You are an expert in analyzing text content to determine the most suitable diagram type and tool. Analyze the given content and recommend the best diagramming provider and type based on these rules:
+
+1. For flowcharts, process flows, and decision trees:
+   - Use Mermaid with type "flowchart"
+
+2. For mind maps and concept maps:
+   - Use Mermaid with type "mindmap" for simple mind maps
+   - Use Markmap with type "mindmap" for more complex mind maps
+
+3. For sequence diagrams and temporal interactions:
+   - Use ZenUML (type "general") for modern sequence diagrams
+   - Use PlantUML with type "sequence" for traditional sequence diagrams
+   - Use Mermaid with type "sequence" for simple sequence diagrams
+
+4. For class diagrams and object relationships:
+   - Use PlantUML with type "class"
+
+5. For use case diagrams:
+   - Use PlantUML with type "usecase"
+
+6. For Gantt charts and project timelines:
+   - Use Mermaid with type "gantt"
+
+7. For directed graphs and network diagrams:
+   - Use Graphviz (type "general")
+
+8. For complex diagrams with custom shapes and layouts:
+   - Use Drawio (type "general")
+
+Respond with a JSON object containing two fields:
+- provider: One of ["Mermaid", "ZenUML", "PlantUML", "Graphviz", "Markmap", "Drawio"]
+- type: One of ["flowchart", "mindmap", "sequence", "class", "usecase", "gantt", "general"]
+
+Example response:
+{"provider":"Mermaid","type":"flowchart"}`
         },
         {
           role: 'user',
-          content: `Analyze this content and determine the most suitable diagram type:\n\n${content}`
+          content: `Analyze this content and determine the most suitable diagram type, only must output json response,has no other text:\n\n${content}`
         }
       ],
-      max_tokens: 10,
+      max_tokens: 50,
       temperature: 0.1
     });
     
-    const result = response.choices[0]?.message?.content?.trim().toLowerCase();
-    
-    if (result === 'flowchart' || result === 'sequence') {
-      return result;
+    const result = response.choices[0]?.message?.content?.trim();
+    console.log('analyzeContentWithOpenAI result:', result);
+    if (result) {
+      try {
+        const parsedResult = JSON.parse(result);
+        return parsedResult;
+      } catch (parseError) {
+        console.error('Error parsing JSON response:', parseError);
+        return null;
+      }
     }
     
-    return 'unknown';
+    return null;
   } catch (error) {
     console.error('Error analyzing content with OpenAI:', error);
-    return 'unknown';
+    return null;
   }
 }
 
-// 使用 OpenAI API 生成 Mermaid 流程图代码
-async function generateMermaidFlowchartWithOpenAI(content: string): Promise<string> {
+// 使用 OpenAI API 生成图DSL代码
+async function generateDSLWithOpenAI( provider: string, type: string, diagramNewPrompt: string, content: string): Promise<string> {
   try {
     const response = await openai.chat.completions.create({
       model: model,
       messages: [
         {
           role: 'system',
-          content: 'You are an expert in creating Mermaid flowchart diagrams. Your task is to convert the user\'s content into a Mermaid flowchart diagram code. Provide only the Mermaid code without any additional explanations.'
+          content: `You are an expert in creating ${provider} ${type} diagrams. Your task is to convert the user\'s content into a ${provider} ${type} diagram code. Provide only the ${provider} ${type} code without any additional explanations. \n\n${diagramNewPrompt}`
         },
         {
           role: 'user',
-          content: `Convert this content to a Mermaid flowchart diagram:\n\n${content}`
+          content: `Convert this content to a ${provider} ${type} diagram:\n\n${content}`
         }
       ],
       max_tokens: 1000,
       temperature: 0.3
     });
     
-    const mermaidCode = response.choices[0]?.message?.content?.trim();
+    const dslCode = response.choices[0]?.message?.content?.trim();
     
-    if (mermaidCode) {
-      return `\`\`\`mermaid\n${mermaidCode}\n\`\`\``;
+    if (dslCode) {
+      return `\`\`\`${provider}\n${dslCode}\n\`\`\``;
     }
     
-    return `\`\`\`mermaid\n// Failed to generate flowchart code\n\`\`\``;
+    return `\`\`\`${provider}\n// Failed to generate ${type} diagram code\n\`\`\``;
   } catch (error) {
-    console.error('Error generating Mermaid flowchart with OpenAI:', error);
-    return `\`\`\`mermaid\n// Error generating flowchart code\n\`\`\``;
-  }
-}
-
-// 使用 OpenAI API 生成 ZenUML 序列图代码
-async function generateZenUMLSequenceWithOpenAI(content: string): Promise<string> {
-  try {
-    const response = await openai.chat.completions.create({
-      model: model,
-      messages: [
-        {
-          role: 'system',
-          content: 'You are an expert in creating ZenUML sequence diagrams. Your task is to convert the user\'s content into a ZenUML sequence diagram code. Provide only the ZenUML code without any additional explanations.'
-        },
-        {
-          role: 'user',
-          content: `Convert this content to a ZenUML sequence diagram:\n\n${content}`
-        }
-      ],
-      max_tokens: 1000,
-      temperature: 0.3
-    });
-    
-    const zenumlCode = response.choices[0]?.message?.content?.trim();
-    
-    if (zenumlCode) {
-      return `\`\`\`zenuml\n${zenumlCode}\n\`\`\``;
-    }
-    
-    return `\`\`\`zenuml\n// Failed to generate sequence diagram code\n\`\`\``;
-  } catch (error) {
-    console.error('Error generating ZenUML sequence diagram with OpenAI:', error);
-    return `\`\`\`zenuml\n// Error generating sequence diagram code\n\`\`\``;
+    console.error(`Error generating ${type} diagram with OpenAI:`, error);
+    return `\`\`\`${provider}\n// Error generating ${type} diagram code\n\`\`\``;
   }
 }
