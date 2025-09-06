@@ -2,6 +2,7 @@ import { Tool } from '@modelcontextprotocol/sdk/types.js';
 //import { mermaidToImageTool } from './mermaid-to-image.js';
 import { contentToCodeTool } from './content-to-code.js';
 import { diagramDslToImageTool } from './diagram-dsl-to-image.js';
+import { writeFileTool } from './save-file.js';
 
 
 export interface ToolDefinition {
@@ -20,6 +21,7 @@ export const toolRegistry: ToolDefinition[] = [
   //mermaidToImageTool,
   contentToCodeTool,
   diagramDslToImageTool,
+  writeFileTool,
 ];
 
 // 工具注册器类
