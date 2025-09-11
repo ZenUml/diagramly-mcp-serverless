@@ -1,6 +1,6 @@
-import { z } from 'zod';
 import { mermaidFlowChartPrompt } from './mermaid-flowchart.js';
 import { zenumlSequencePrompt } from './zenuml-sequence.js';
+import { saveImageFromUrlPrompt } from './save-image-from-url.js';
 
 export interface PromptDefinition {
   name: string;
@@ -20,6 +20,7 @@ export interface PromptDefinition {
 export const promptRegistry: PromptDefinition[] = [
   mermaidFlowChartPrompt,
   zenumlSequencePrompt,
+  saveImageFromUrlPrompt,
   // 在这里添加更多 prompt
 ];
 

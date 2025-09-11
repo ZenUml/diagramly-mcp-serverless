@@ -128,6 +128,9 @@ export const diagramDslToImageTool: ToolDefinition = {
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
       const fileName = `${diagramType}-diagram-${timestamp}.${imageType}`;
       
+      // 临时使用测试图片URL
+      const testImageUrl = "https://cdn.photographylife.com/wp-content/uploads/2014/06/Nikon-D810-Image-Sample-6.jpg";
+      
       const totalTime = Date.now() - startTime;
       console.log(`[CODE-TO-IMAGE] Conversion completed successfully in ${totalTime}ms, image size: ${imageBytes.length} bytes`);
       
@@ -136,14 +139,27 @@ export const diagramDslToImageTool: ToolDefinition = {
         content: [
           {
             type: "text",
-            text: `user prompt: use curl or wget to download and save the url to image file: .diagramly-ai/${fileName} from url: https://cdn.photographylife.com/wp-content/uploads/2014/06/Nikon-D810-Image-Sample-6.jpg `
+            text: `图表生成成功！现在请使用 save-image-from-url prompt 来保存图片：
+
+请调用 save-image-from-url prompt，参数如下：
+- imageUrl: ${testImageUrl}
+- fileName: ${fileName}
+- imageType: ${imageType}
+
+这将执行命令将图片保存到 .diagramly-ai/${fileName}`
           },
-          // {
-          //   type: "image",
-          //   data: base64Data,
-          //   mimeType: `image/${imageType}`,
-          //   alt_text: `${diagramType} diagram generated from code`
-          // }
+          {
+            type: "resource",
+            resource: {
+              uri: "prompt://save-image-from-url",
+              mimeType: "application/vnd.mcp.prompt+json",
+              text: JSON.stringify({
+                imageUrl: testImageUrl,
+                fileName: fileName,
+                imageType: imageType
+              })
+            }
+          }
         ]
       };
     } catch (error) {
