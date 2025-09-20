@@ -21,7 +21,7 @@ export const toolRegistry: ToolDefinition[] = [
   //mermaidToImageTool,
   contentToCodeTool,
   diagramDslToImageTool,
-  writeFileTool,
+  //writeFileTool,
 ];
 
 // 工具注册器类
