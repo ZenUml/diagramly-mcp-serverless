@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Hono } from "hono";
 import { ToolManager, toolRegistry } from "./tools/index.js";
 import { PromptManager, promptRegistry } from "./prompts/index.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
 export class MyMCP extends McpAgent {
 	server = new McpServer({
@@ -22,25 +23,33 @@ export class MyMCP extends McpAgent {
 	}
 }
 
-const app = new Hono<{ Bindings: Env }>()
+const app = new McpServer({
+  name: "diagramly-mcp",
+  version: "1.0.0"
+});
 
-// Add health check endpoint
-app.get('/health', (c) => {
-  return c.json({ status: 'ok', timestamp: new Date().toISOString() })
-})
+const transport = new StdioServerTransport();
+await app.connect(transport);
 
-// Add basic info endpoint
-app.get('/', (c) => {
-  return c.json({ 
-    name: 'diagramly-mcp-serverless',
-    version: '1.0.0',
-    endpoints: {
-      health: '/health',
-      mcp: '/mcp'
-    }
-  })
-})
+// const app = new Hono<{ Bindings: Env }>()
 
-app.mount('/mcp', MyMCP.serve('/mcp').fetch, { replaceRequest: false} )
+// // Add health check endpoint
+// app.get('/health', (c) => {
+//   return c.json({ status: 'ok', timestamp: new Date().toISOString() })
+// })
+
+// // Add basic info endpoint
+// app.get('/', (c) => {
+//   return c.json({ 
+//     name: 'diagramly-mcp-serverless',
+//     version: '1.0.0',
+//     endpoints: {
+//       health: '/health',
+//       mcp: '/mcp'
+//     }
+//   })
+// })
+
+// app.mount('/mcp', MyMCP.serve('/mcp').fetch, { replaceRequest: false} )
 
 export default app
